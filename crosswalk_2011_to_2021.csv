@@ -1,0 +1,10 @@
+district_id_2011,district_id_2021,share_of_2011_district,change_type,notes
+D01,D01,1.0,unchanged,Same boundary 2011 and 2021
+D02,D02,1.0,unchanged,Same boundary 2011 and 2021
+D03,D03A,0.55,split,D03 (Greenvale) split into D03A (north) and D03B (south)
+D03,D03B,0.45,split,D03 (Greenvale) split into D03A (north) and D03B (south)
+D04,D04X,1.0,rename,D04 (Oldport) renamed to D04X (New Oldport)
+D05,D056,1.0,merge,D05 (Easton) and D06 (Westchurch) merged into D056
+D06,D056,1.0,merge,D05 (Easton) and D06 (Westchurch) merged into D056
+D07,D07,1.0,unchanged,Same boundary 2011 and 2021
+D08,D08,1.0,unchanged,Same boundary 2011 and 2021
