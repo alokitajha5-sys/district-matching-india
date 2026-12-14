@@ -1,0 +1,121 @@
+# district-matching-india
+
+A short tutorial on **harmonising panel data across Indian district boundary changes** between 2011 and 2021, with a working toy example.
+
+## The problem
+
+Indian districts have changed a lot over the last two decades. Between 2011 and 2021:
+
+- Some districts have been **split** into two or three new units.
+- Some have been **merged**.
+- Some have simply been **renamed**.
+- Some are **unchanged**.
+
+Any analysis that joins data across years hits this: NFHS-4 (2015-16) was collected at one set of boundaries, NFHS-5 (2019-21) at another, and climate reanalysis at a grid. If you naively merge rainfall-2011 with stunting-2021 by district name, you silently drop rows or match the wrong units.
+
+The fix is a **crosswalk**: a long table that maps each old district to the new districts it became, with a share column that says how much of the old district corresponds to each new one.
+
+This repo shows the crosswalk approach on a toy example you can read in two minutes, plus reusable functions that work on any crosswalk table of the same shape.
+
+## The toy scenario
+
+Eight districts in a fictional state. Between 2011 and 2021:
+
+| Change type | 2011 districts | 2021 districts | Notes |
+|---|---|---|---|
+| Unchanged | D01 | D01 | Same boundary |
+| Unchanged | D02 | D02 | Same boundary |
+| **Split** | D03 (Greenvale) | D03A (Greenvale North) + D03B (Greenvale South) | D03 split into two, 55% / 45% by area |
+| **Rename** | D04 (Oldport) | D04X (New Oldport) | Boundary unchanged, new name |
+| **Merge** | D05 (Easton) + D06 (Westchurch) | D056 (Easton-Westchurch) | Two merged into one |
+| Unchanged | D07 | D07 | Same boundary |
+| Unchanged | D08 | D08 | Same boundary |
+
+See `data/districts_2011.csv`, `data/districts_2021.csv`, and the crosswalk at `data/crosswalk_2011_to_2021.csv`.
+
+## The two directions you'll need
+
+Depending on the analysis you can rebase in either direction.
+
+**Forward (2011 → 2021).** You have a variable recorded at 2011 boundaries (say, 2011 Census rainfall or population counts) and want it on 2021 boundaries so it joins with 2021 NFHS or GPS-anchored survey data.
+
+**Backward (2021 → 2011).** You have a variable recorded at 2021 boundaries (say, NFHS-5 stunting rates) and want it on 2011 boundaries so it joins with the 2011 Census or earlier survey rounds.
+
+Pick the direction that matches your anchor variable (usually the one that moves least often).
+
+## Extensive versus intensive variables
+
+**Extensive** variables are counts or totals (population, number of births, rainfall in volume terms). When a district splits, the value splits by share; when districts merge, values sum. These are easy: multiply by share, group, sum.
+
+**Intensive** variables are rates or averages (stunting rate, mean temperature, literacy rate). You cannot just add two stunting rates. You need a **weighted average**, usually with population or area as the weight.
+
+`harmonise.py` handles both. Default is extensive (sum of share-weighted values). Pass `weighted=True` with a `weight_col` for intensive variables.
+
+## Walk through the example
+
+```bash
+python run_example.py
+```
+
+What it does:
+
+1. Loads 2011 rainfall at 2011 district boundaries.
+2. Loads 2021 stunting rates at 2021 district boundaries.
+3. Rebases rainfall **forward** onto 2021 boundaries (extensive: split by area share, merge by sum).
+4. Rebases stunting rates **backward** onto 2011 boundaries (intensive: population-weighted average).
+
+Before and after for rainfall (forward):
+
+```
+Input (2011 boundaries):              Output (2021 boundaries):
+D03  1420 mm                           D03A  781 mm   (= 1420 × 0.55)
+                                       D03B  639 mm   (= 1420 × 0.45)
+D04   760 mm                           D04X  760 mm   (rename)
+D05  1100 mm                           D056 2180 mm   (= 1100 + 1080)
+D06  1080 mm
+```
+
+Before and after for stunting (backward, population-weighted):
+
+```
+Input (2021 boundaries):              Output (2011 boundaries):
+D03A  0.24  (pop share 0.55)           D03   0.3165
+D03B  0.41  (pop share 0.45)                  (= 0.24×0.55 + 0.41×0.45)
+```
+
+## Install
+
+```bash
+pip install pandas
+```
+
+That's the only dependency.
+
+## What's in the repo
+
+```
+district-matching-india/
+├── README.md                              (this file)
+├── harmonise.py                           (reusable forward / backward functions)
+├── run_example.py                         (end-to-end example)
+├── data/
+│   ├── districts_2011.csv                 (toy old districts with 2011 populations)
+│   ├── districts_2021.csv                 (toy new districts)
+│   ├── crosswalk_2011_to_2021.csv         (the mapping with shares)
+│   ├── rainfall_2011.csv                  (toy rainfall at 2011 boundaries)
+│   └── health_2021.csv                    (toy stunting rates at 2021 boundaries)
+└── output/
+    ├── rainfall_at_2021.csv               (generated by run_example.py)
+    └── stunting_at_2011.csv               (generated by run_example.py)
+```
+
+## Notes on real data
+
+- For real Indian districts, the LGD (Local Government Directory, lgdirectory.gov.in) is the authoritative source for district codes. ADM2 codes in the DHS Spatial Data Repository also map to these.
+- Area or population shares for real crosswalks usually come from overlaying district shapefiles in a GIS (QGIS, GeoPandas), then computing the intersection area.
+- When in doubt about an intensive variable, weight by the quantity it was originally normalised by. Stunting rates are per child, so weight by under-5 population; mean temperature is per area, so weight by area.
+- Crosswalks are only as good as their shares. Always run `validate_crosswalk` first and check that every old-district share row sums to 1.
+
+## Author
+
+Alokita Jha — [github.com/alokitajha5-sys](https://github.com/alokitajha5-sys)
